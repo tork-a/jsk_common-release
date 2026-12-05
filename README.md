@@ -1,60 +1,115 @@
-# jsk_common
+# audio_video_recorder
 
-[![ROS 1](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml)
-[![ROS 2](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](jsk_common/package.xml)
+ROS package for recording audio and video synchronously
 
-[![jazzy](https://img.shields.io/ros/v/jazzy/jsk_common)](https://index.ros.org/r/jsk_common/#jazzy)
-[![kilted](https://img.shields.io/ros/v/kilted/jsk_common)](https://index.ros.org/r/jsk_common/#kilted)
-[![lyrical](https://img.shields.io/ros/v/lyrical/jsk_common)](https://index.ros.org/r/jsk_common/#lyrical)
-[![noetic](https://img.shields.io/ros/v/noetic/jsk_common)](https://index.ros.org/r/jsk_common/#noetic)
-[![ROS One](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jsk-ros-pkg/jsk_common/badges/ros_one.json)](https://ros.packages.techfak.net/)
+![](.media/pr2_sample.gif)
 
-Common tools of the JSK Lab (the University of Tokyo) for ROS: topic relays and throttles, nodelet base classes, data
-and rosbag tools, an image viewer with drawing, a dynamic TF publisher, and development tools. The same source builds
-for ROS 1 (catkin) and ROS 2 (ament); the packages switch by `$ROS_VERSION`, and `jsk_ros1_ros2_compat` keeps the
-code shared.
+[Full video on Google Drive](https://drive.google.com/file/d/1TWnRKbOdq6jPza82eNhhjn56lQXRxWjl/view?usp=sharing)
 
-## Packages
+## ROS 1 / ROS 2
 
-| Package | ROS 1 | ROS 2 | What it is |
-|---|:---:|:---:|---|
-| [jsk_topic_tools](jsk_topic_tools) | ✓ | ✓ (part) | Topic relays, throttles and muxes, and the base classes of nodelets / lifecycle nodes |
-| [jsk_tools](jsk_tools) | ✓ | ✓ (part) | Development and lab tools: roscore checks, test helpers, an audible warning of diagnostics |
-| [jsk_data](jsk_data) | ✓ | ✓ (part) | Downloading and uploading data, recording and playing rosbags, collecting data |
-| [jsk_rosbag_tools](jsk_rosbag_tools) | ✓ | ✓ | Converting and editing bags: to video and audio, merging, compressing images |
-| [audio_video_recorder](audio_video_recorder) | ✓ | ✓ | Recording images and audio into a video file, synchronously (GStreamer) |
-| [image_view2](jsk_ros_patch/image_view2) | ✓ | ✓ (part) | An image viewer which draws markers on the images and selects rectangles and points |
-| [dynamic_tf_publisher](jsk_coordination_system/dynamic_tf_publisher) | ✓ | ✓ | Publishing TF frames which are set and changed by services |
-| [jsk_ros1_ros2_compat](jsk_ros1_ros2_compat) | ✓ | ✓ | The ROS 1 / ROS 2 compatibility layer (C++ headers, Python module, CMake helpers) of these packages |
-| [jsk_network_tools](jsk_network_tools) | ✓ | | Topics over low- and high-bandwidth links (silverhammer), network and Wi-Fi status |
-| [jsk_tilt_laser](jsk_tilt_laser) | ✓ | | Point clouds of a tilting laser |
-| [multi_map_server](jsk_ros_patch/multi_map_server) | ✓ | | A map_server serving several maps |
-| [virtual_force_publisher](virtual_force_publisher) | ✓ | | The force of the end effector estimated from the joint torques |
-| [jsk_common](jsk_common) | ✓ | ✓ | The metapackage |
+The package builds for both ROS 1 (catkin) and ROS 2 (ament), selected by
+`$ROS_VERSION`.
 
-"part" is a subset of the nodes of ROS 1: the README of each package (linked above) lists its nodes, launch files
-and usage, and which of them are on ROS 2. There are no ROS 2 launch files yet: run the nodes with
-`ros2 run <package> <executable>`; the `.launch` files are of ROS 1.
+| | ROS 1 | ROS 2 |
+|---|---|---|
+| `audio_video_recorder` executable | yes | yes |
+| `launch/audio_video_recorder.launch` | yes | no |
+| `sample/sample_audio_video_recorder.launch`, `sample/pr2_audio_video_recorder.launch` | yes | no |
 
-## Install
+The launch files are installed on ROS 2 too, but they are ROS 1
+(roslaunch XML) files and there are no ROS 2 launch files. On ROS 2 run the
+executable directly. The node is named `audio_video_recorder`, so its private
+topics are `/audio_video_recorder/input/image` and
+`/audio_video_recorder/input/audio`:
 
 ```bash
-# ROS 2 (jazzy, kilted, lyrical, rolling) and ROS 1 noetic
-sudo apt install ros-$ROS_DISTRO-jsk-common
-# ROS One (https://ros.packages.techfak.net)
-sudo apt install ros-one-jsk-common
+ros2 run audio_video_recorder audio_video_recorder --ros-args \
+  -r /audio_video_recorder/input/image:=/image_raw \
+  -r /audio_video_recorder/input/audio:=/audio/audio \
+  -p file_name:=/tmp/test.avi -p video_encoding:=RGB
 ```
 
-From source:
+## Sample
+
+You can record audio and video on your laptop (ROS 1, uses `usb_cam` and
+`audio_capture`).
 
 ```bash
-mkdir -p ~/ws/src && cd ~/ws/src
-git clone https://github.com/jsk-ros-pkg/jsk_common.git
-rosdep install -y -r --from-paths . --ignore-src
-cd ~/ws
-# ROS 2: skip the packages of ROS 1 only, which need catkin
-colcon build --packages-skip jsk_network_tools jsk_tilt_laser multi_map_server virtual_force_publisher
-# ROS 1
-catkin build
+roslaunch audio_video_recorder sample_audio_video_recorder.launch
 ```
+
+`sample/pr2_audio_video_recorder.launch` records `/audio` and
+`/kinect_head/rgb/image_rect_color` of a PR2.
+
+## Subscribing Topics
+
+- `~input/image` (`sensor_msgs/Image`)
+
+  Video frames. The raw image data is pushed to GStreamer as is, so the image
+  size and encoding must match `video_width`, `video_height` and
+  `video_encoding`.
+
+- `~input/audio` (`audio_common_msgs/AudioData`)
+
+  Audio data, in the format given by the audio parameters.
+
+## Parameters
+
+Node: `audio_video_recorder/audio_video_recorder`
+
+On ROS 1 these are private (`~`) parameters, on ROS 2 node parameters.
+
+### Common parameters
+
+- `queue_size` (`Int`, default: `100`)
+
+  Queue size
+
+- `file_name` (`String`, default: `/tmp/test.avi`)
+
+  Output file location
+
+- `file_format` (`String`, default: `avi`)
+
+  Output file format (Only `avi` is supported now.)
+
+### Audio parameters
+
+- `audio_format` (`String`, default: `mp3`)
+
+  Audio format of `~input/audio` (`mp3` or `wave`)
+
+- `audio_sample_format` (`String`, default: `S16LE`)
+
+  Audio sample format
+
+- `audio_channels` (`Int`, default: `1`)
+
+  Number of audio channel
+
+- `audio_depth` (`Int`, default: `16`)
+
+  Audio depth
+
+- `audio_sample_rate` (`Int`, default: `16000`)
+
+  Audio sample rate
+
+### Video parameters
+
+- `video_encoding` (`String`, default: `RGB`)
+
+  Video encoding for `gstreamer`
+
+- `video_height` (`Int`, default: `480`)
+
+  Video image height
+
+- `video_width` (`Int`, default: `640`)
+
+  Video image width
+
+- `video_framerate` (`Int`, default: `30`)
+
+  Video frame rate
