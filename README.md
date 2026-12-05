@@ -1,60 +1,115 @@
-# jsk_common
+# jsk_data
 
-[![ROS 1](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml)
-[![ROS 2](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](jsk_common/package.xml)
+Data management tools used in JSK lab.
+The package provides the `jsk_data` command line interface to upload and download data, a node to save synchronized topics
+on request (`data_collection_server.py`), helpers for recording rosbags, and launch files to record and play back rosbags
+of PR2, Fetch, Baxter, HRP2 and other robots.
 
-[![jazzy](https://img.shields.io/ros/v/jazzy/jsk_common)](https://index.ros.org/r/jsk_common/#jazzy)
-[![kilted](https://img.shields.io/ros/v/kilted/jsk_common)](https://index.ros.org/r/jsk_common/#kilted)
-[![lyrical](https://img.shields.io/ros/v/lyrical/jsk_common)](https://index.ros.org/r/jsk_common/#lyrical)
-[![noetic](https://img.shields.io/ros/v/noetic/jsk_common)](https://index.ros.org/r/jsk_common/#noetic)
-[![ROS One](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jsk-ros-pkg/jsk_common/badges/ros_one.json)](https://ros.packages.techfak.net/)
+## ROS 1 / ROS 2
 
-Common tools of the JSK Lab (the University of Tokyo) for ROS: topic relays and throttles, nodelet base classes, data
-and rosbag tools, an image viewer with drawing, a dynamic TF publisher, and development tools. The same source builds
-for ROS 1 (catkin) and ROS 2 (ament); the packages switch by `$ROS_VERSION`, and `jsk_ros1_ros2_compat` keeps the
-code shared.
+The package builds for both ROS 1 (catkin) and ROS 2 (ament_cmake); `CMakeLists.txt` branches on `$ENV{ROS_VERSION}`.
 
-## Packages
+| Item | ROS 1 | ROS 2 |
+|---|---|---|
+| `jsk_data` CLI | yes | yes |
+| `data_collection_server.py` | yes | yes |
+| `camera_coords_change_trigger.py` | yes | yes |
+| Python module `jsk_data` | yes | yes |
+| `rosbag_always.py`, `robot_description_saver.py`, `robot_description_loader.py` | yes | - |
+| Shell scripts `copy-pr2-bagfiles`, `decompress`, `gen-gif-all`, `gopro-copy-files.sh`, `hrp2_rosbag_always.sh`, `drive-linux-x64` (x86_64 only) | yes | - |
+| bash completion of `jsk_data` (env-hook) | yes | - |
+| Launch files in `launch/` and `sample/` | yes | - |
 
-| Package | ROS 1 | ROS 2 | What it is |
-|---|:---:|:---:|---|
-| [jsk_topic_tools](jsk_topic_tools) | ✓ | ✓ (part) | Topic relays, throttles and muxes, and the base classes of nodelets / lifecycle nodes |
-| [jsk_tools](jsk_tools) | ✓ | ✓ (part) | Development and lab tools: roscore checks, test helpers, an audible warning of diagnostics |
-| [jsk_data](jsk_data) | ✓ | ✓ (part) | Downloading and uploading data, recording and playing rosbags, collecting data |
-| [jsk_rosbag_tools](jsk_rosbag_tools) | ✓ | ✓ | Converting and editing bags: to video and audio, merging, compressing images |
-| [audio_video_recorder](audio_video_recorder) | ✓ | ✓ | Recording images and audio into a video file, synchronously (GStreamer) |
-| [image_view2](jsk_ros_patch/image_view2) | ✓ | ✓ (part) | An image viewer which draws markers on the images and selects rectangles and points |
-| [dynamic_tf_publisher](jsk_coordination_system/dynamic_tf_publisher) | ✓ | ✓ | Publishing TF frames which are set and changed by services |
-| [jsk_ros1_ros2_compat](jsk_ros1_ros2_compat) | ✓ | ✓ | The ROS 1 / ROS 2 compatibility layer (C++ headers, Python module, CMake helpers) of these packages |
-| [jsk_network_tools](jsk_network_tools) | ✓ | | Topics over low- and high-bandwidth links (silverhammer), network and Wi-Fi status |
-| [jsk_tilt_laser](jsk_tilt_laser) | ✓ | | Point clouds of a tilting laser |
-| [multi_map_server](jsk_ros_patch/multi_map_server) | ✓ | | A map_server serving several maps |
-| [virtual_force_publisher](virtual_force_publisher) | ✓ | | The force of the end effector estimated from the joint torques |
-| [jsk_common](jsk_common) | ✓ | ✓ | The metapackage |
+There are no ROS 2 launch files; use `ros2 run jsk_data <exe>`.
 
-"part" is a subset of the nodes of ROS 1: the README of each package (linked above) lists its nodes, launch files
-and usage, and which of them are on ROS 2. There are no ROS 2 launch files yet: run the nodes with
-`ros2 run <package> <executable>`; the `.launch` files are of ROS 1.
+## jsk_data command
 
-## Install
+`jsk_data` uploads, downloads and lists data on the lab's data server; it is designed for JSK lab members.
+With `--public`, data is also put on / taken from the public Google Drive folder.
 
-```bash
-# ROS 2 (jazzy, kilted, lyrical, rolling) and ROS 1 noetic
-sudo apt install ros-$ROS_DISTRO-jsk-common
-# ROS One (https://ros.packages.techfak.net)
-sudo apt install ros-one-jsk-common
+* `jsk_data ls [OPTIONS] [QUERY]` -- list data on the server.
+* `jsk_data get [OPTIONS] FILENAME` -- download data.
+* `jsk_data put [OPTIONS] FILENAME` -- upload data (`--public` also uploads to Google Drive, take care with private data).
+* `jsk_data delete FILENAME` -- delete a public file (`--public` only).
+* `jsk_data pubinfo [OPTIONS] FILENAME` -- show the info of public data.
+* `jsk_data pubopen` -- open the public Google Drive folder in the browser.
+
+See `jsk_data <sub command> --help` and [jsk_data_cli.md](../doc/jsk_data/scripts/jsk_data_cli.md).
+
+## data_collection_server.py
+
+Saves the latest messages of the given topics (and values of the given parameters) as
+`{SAVE_DIR}/{TIMESTAMP}/{FILENAME}` when triggered.
+
+Services:
+
+* `~save_request` (`std_srvs/Trigger`) -- save once (`~method: request`).
+* `~start_request` / `~end_request` (`std_srvs/Trigger`) -- start / stop periodic saving (`~method: timer`).
+
+Main parameters: `~save_dir` (default `~/.ros`), `~topics`, `~params`, `~method` (`request`, `timer` or `all`),
+`~message_filters`, `~approximate_sync`, `~queue_size`, `~slop`, `~timestamp_save_dir`.
+Save types are `ColorImage`, `DepthImage`, `LabelImage` and `YAML` for topics, and `Text` and `YAML` for parameters.
+See [data_collection_server.rst](../doc/jsk_data/node_scripts/data_collection_server.rst).
+
+On ROS 1, `~topics` / `~params` are lists of dicts:
+
+```xml
+<node name="data_collection_server" pkg="jsk_data" type="data_collection_server.py">
+  <rosparam>
+    save_dir: ~/.ros/jsk_data
+    topics:
+      - name: /camera/rgb/image_raw
+        msg_class: sensor_msgs/Image
+        fname: image.png
+        savetype: ColorImage
+  </rosparam>
+</node>
 ```
 
-From source:
+ROS 2 parameters cannot hold nested structures, so the same table is given as parallel string arrays
+`topics_name`, `topics_msg_class`, `topics_fname`, `topics_savetype` (and `params_key`, `params_fname`, `params_savetype`):
 
 ```bash
-mkdir -p ~/ws/src && cd ~/ws/src
-git clone https://github.com/jsk-ros-pkg/jsk_common.git
-rosdep install -y -r --from-paths . --ignore-src
-cd ~/ws
-# ROS 2: skip the packages of ROS 1 only, which need catkin
-colcon build --packages-skip jsk_network_tools jsk_tilt_laser multi_map_server virtual_force_publisher
-# ROS 1
-catkin build
+ros2 run jsk_data data_collection_server.py --ros-args \
+  -p save_dir:=~/.ros/jsk_data \
+  -p topics_name:="['/camera/rgb/image_raw']" -p topics_msg_class:="['sensor_msgs/Image']" \
+  -p topics_fname:="['image.png']" -p topics_savetype:="['ColorImage']"
+ros2 service call /data_collection_server/save_request std_srvs/srv/Trigger
 ```
+
+## camera_coords_change_trigger.py
+
+Watches the pose of `head_mount_kinect_rgb_optical_frame` in `world` through TF and calls the `~trigger` service
+(`std_srvs/Trigger`, e.g. remapped to `data_collection_server`'s `~save_request`) when the camera has moved by more than
+`~delta_position` / `~delta_orientation` and has come to rest (`~velocify_position` / `~velocify_orientation`).
+
+## rosbag_always.py (ROS 1)
+
+Keeps recording rosbags even if roscore is restarted, and removes old bag files when the total size of `--save-dir` exceeds `--max-size` (in MB).
+
+```bash
+rosrun jsk_data rosbag_always.py --topics "/tf /joint_states" --size 1000 --save-dir /tmp/rosbag --max-size 10000
+```
+
+See [rosbag_always.md](../doc/jsk_data/scripts/rosbag_always.md) and `launch/rosbag_always_run_rosbag.launch`.
+
+## Launch files (ROS 1)
+
+* `launch/<robot>_record.launch` (`pr2`, `fetch`, `baxter`, `hrp2`, `urata`) -- record the robot's standard topics
+  (TF, joint states, cameras, ...) into rosbags through `launch/common_record.launch`.
+  Extra topics and `rosbag record` options are given with `other_topics` / `other_options`.
+* `launch/<robot>_play.launch` (`pr2`, `fetch`, `baxter`, `hrp2`) -- play rosbags given by `bagfile_names` with the robot model
+  and, optionally, the camera processing pipeline (`launch_openni`, ...) and RViz (`use_gui`).
+* `launch/multisense_play.launch`, `launch/kinect2_bridge_play.launch`, `launch/point_cloud_reconstruction_from_multisense.launch`
+  -- republish / reconstruct images and point clouds from recorded MultiSense or Kinect2 data.
+* `launch/rosbag_always_run_rosbag.launch` -- run `rosbag_always.py` (`TOPICS`, `SIZE`, `OUTPUT`).
+* `sample/sample_data_collection_server.launch` -- `data_collection_server.py` in the `request`, `timer` and `all` modes.
+
+```bash
+roslaunch jsk_data pr2_record.launch other_topics:="/foo /bar"
+roslaunch jsk_data pr2_play.launch bagfile_names:=$HOME/data.bag
+```
+
+## Documentation
+
+See [doc/jsk_data](../doc/jsk_data/index.rst).
