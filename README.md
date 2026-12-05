@@ -1,60 +1,91 @@
-# jsk_common
+# dynamic_tf_publisher
 
-[![ROS 1](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/config.yml)
-[![ROS 2](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml/badge.svg?branch=master)](https://github.com/jsk-ros-pkg/jsk_common/actions/workflows/ros2.yaml)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](jsk_common/package.xml)
+Publish TF transforms that can be added, changed, re-parented and removed at runtime through services.
+`tf_publish.py` keeps a set of transforms and broadcasts them periodically; `tf_set.py` is a command line client to set one,
+and `tf_reconfigure_publisher.py` broadcasts a single transform whose values are tuned through parameters
+(dynamic_reconfigure on ROS 1).
 
-[![jazzy](https://img.shields.io/ros/v/jazzy/jsk_common)](https://index.ros.org/r/jsk_common/#jazzy)
-[![kilted](https://img.shields.io/ros/v/kilted/jsk_common)](https://index.ros.org/r/jsk_common/#kilted)
-[![lyrical](https://img.shields.io/ros/v/lyrical/jsk_common)](https://index.ros.org/r/jsk_common/#lyrical)
-[![noetic](https://img.shields.io/ros/v/noetic/jsk_common)](https://index.ros.org/r/jsk_common/#noetic)
-[![ROS One](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/jsk-ros-pkg/jsk_common/badges/ros_one.json)](https://ros.packages.techfak.net/)
+## ROS 1 / ROS 2
 
-Common tools of the JSK Lab (the University of Tokyo) for ROS: topic relays and throttles, nodelet base classes, data
-and rosbag tools, an image viewer with drawing, a dynamic TF publisher, and development tools. The same source builds
-for ROS 1 (catkin) and ROS 2 (ament); the packages switch by `$ROS_VERSION`, and `jsk_ros1_ros2_compat` keeps the
-code shared.
+The package builds for both ROS 1 (catkin) and ROS 2 (ament_cmake); `CMakeLists.txt` branches on `$ENV{ROS_VERSION}`.
 
-## Packages
+| Item | ROS 1 | ROS 2 |
+|---|---|---|
+| `tf_publish.py` | yes | yes |
+| `tf_set.py` | yes | yes |
+| `tf_reconfigure_publisher.py` | yes | yes |
+| Services `SetDynamicTF`, `AssocTF`, `DissocTF`, `DeleteTF` | yes | yes |
+| dynamic_reconfigure config `TfParameter` | yes | - (plain parameters) |
+| `samples/sample.launch` | yes | - |
 
-| Package | ROS 1 | ROS 2 | What it is |
-|---|:---:|:---:|---|
-| [jsk_topic_tools](jsk_topic_tools) | ✓ | ✓ (part) | Topic relays, throttles and muxes, and the base classes of nodelets / lifecycle nodes |
-| [jsk_tools](jsk_tools) | ✓ | ✓ (part) | Development and lab tools: roscore checks, test helpers, an audible warning of diagnostics |
-| [jsk_data](jsk_data) | ✓ | ✓ (part) | Downloading and uploading data, recording and playing rosbags, collecting data |
-| [jsk_rosbag_tools](jsk_rosbag_tools) | ✓ | ✓ | Converting and editing bags: to video and audio, merging, compressing images |
-| [audio_video_recorder](audio_video_recorder) | ✓ | ✓ | Recording images and audio into a video file, synchronously (GStreamer) |
-| [image_view2](jsk_ros_patch/image_view2) | ✓ | ✓ (part) | An image viewer which draws markers on the images and selects rectangles and points |
-| [dynamic_tf_publisher](jsk_coordination_system/dynamic_tf_publisher) | ✓ | ✓ | Publishing TF frames which are set and changed by services |
-| [jsk_ros1_ros2_compat](jsk_ros1_ros2_compat) | ✓ | ✓ | The ROS 1 / ROS 2 compatibility layer (C++ headers, Python module, CMake helpers) of these packages |
-| [jsk_network_tools](jsk_network_tools) | ✓ | | Topics over low- and high-bandwidth links (silverhammer), network and Wi-Fi status |
-| [jsk_tilt_laser](jsk_tilt_laser) | ✓ | | Point clouds of a tilting laser |
-| [multi_map_server](jsk_ros_patch/multi_map_server) | ✓ | | A map_server serving several maps |
-| [virtual_force_publisher](virtual_force_publisher) | ✓ | | The force of the end effector estimated from the joint torques |
-| [jsk_common](jsk_common) | ✓ | ✓ | The metapackage |
+There are no ROS 2 launch files; use `ros2 run dynamic_tf_publisher <exe>`.
 
-"part" is a subset of the nodes of ROS 1: the README of each package (linked above) lists its nodes, launch files
-and usage, and which of them are on ROS 2. There are no ROS 2 launch files yet: run the nodes with
-`ros2 run <package> <executable>`; the `.launch` files are of ROS 1.
+## tf_publish.py
 
-## Install
+Node name `tf_publish_server`. Broadcasts all registered transforms to `/tf`.
 
-```bash
-# ROS 2 (jazzy, kilted, lyrical, rolling) and ROS 1 noetic
-sudo apt install ros-$ROS_DISTRO-jsk-common
-# ROS One (https://ros.packages.techfak.net)
-sudo apt install ros-one-jsk-common
+Services:
+
+* `/set_dynamic_tf` (`dynamic_tf_publisher/SetDynamicTF`) -- add or update the transform `cur_tf`
+  (`header.frame_id` -> `child_frame_id`), published every `1 / freq` seconds.
+* `/assoc_tf` (`dynamic_tf_publisher/AssocTF`) -- re-parent `child_frame` to `parent_frame`, keeping its current pose
+  (e.g. attach an object frame to a gripper).
+* `/dissoc_tf` (`dynamic_tf_publisher/DissocTF`) -- undo `assoc_tf` for `frame_id`, re-attaching it to its original parent.
+* `/delete_tf` (`dynamic_tf_publisher/DeleteTF`) -- stop publishing the frame `header.frame_id`.
+* `/publish_tf` (`std_srvs/Empty`) -- publish the transforms immediately.
+
+ROS 1 only:
+
+* Also publishes the transforms on `~tf` (`tf2_msgs/TFMessage`).
+* `~use_cache` (Bool, default `true`) -- store the transforms on the parameter server and restore them when the node restarts.
+* `~check_update` (Bool, default `false`) -- publish only updated transforms, and all of them every `~check_update_sleep_time`
+  (default `1.0` s).
+* Exits if the services are already advertised by another `tf_publish.py`.
+
+On ROS 2, the transforms are broadcast at a fixed 1 Hz (the `freq` field of `SetDynamicTF` is not used for the rate).
+
+## tf_set.py
+
+Calls `/set_dynamic_tf`.
+
+```
+tf_set.py x y z (yaw pitch roll | qx qy qz qw) parent child period_msec
 ```
 
-From source:
+The rotation is either three Euler angles applied in z-y-x order or a quaternion; the last argument is the publishing
+period in milliseconds.
+
+## tf_reconfigure_publisher.py
+
+Broadcasts one transform `parent_frame_id` -> `frame_id` at 10 Hz with parameters `frame_id`, `parent_frame_id`,
+`x`, `y`, `z`, `roll`, `pitch`, `yaw`. On ROS 1 they are changed with dynamic_reconfigure (`TfParameter.cfg`),
+on ROS 2 with `ros2 param set`.
+
+## Usage
+
+ROS 1:
 
 ```bash
-mkdir -p ~/ws/src && cd ~/ws/src
-git clone https://github.com/jsk-ros-pkg/jsk_common.git
-rosdep install -y -r --from-paths . --ignore-src
-cd ~/ws
-# ROS 2: skip the packages of ROS 1 only, which need catkin
-colcon build --packages-skip jsk_network_tools jsk_tilt_laser multi_map_server virtual_force_publisher
-# ROS 1
-catkin build
+roslaunch dynamic_tf_publisher sample.launch    # tf_publish.py and four tf_set.py calls (map -> desk -> cup, map -> robot -> hand)
+
+rosrun dynamic_tf_publisher tf_publish.py
+rosrun dynamic_tf_publisher tf_set.py 1 0 1 0 0 0 robot hand 1000
+rosservice call /assoc_tf "{parent_frame: hand, child_frame: cup}"
+rosservice call /dissoc_tf "{frame_id: cup}"
 ```
+
+ROS 2:
+
+```bash
+ros2 run dynamic_tf_publisher tf_publish.py
+ros2 run dynamic_tf_publisher tf_set.py 1 0 1 0 0 0 robot hand 1000
+ros2 service call /delete_tf dynamic_tf_publisher/srv/DeleteTF "{header: {frame_id: hand}}"
+
+ros2 run dynamic_tf_publisher tf_reconfigure_publisher.py --ros-args \
+  -p parent_frame_id:=map -p frame_id:=marker -p x:=1.0
+```
+
+## Launch files (ROS 1)
+
+* `samples/sample.launch` -- starts `tf_publish.py` and sets `map -> desk`, `desk -> cup`, `map -> robot` and `robot -> hand`
+  with `tf_set.py`.
